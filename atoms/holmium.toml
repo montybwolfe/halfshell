@@ -44,8 +44,8 @@ strays = [[-0.351562, -1.116527, -1.748558], [-0.439552, -0.663808, -1.934614]] 
 [cut]
 centre = -63                   # degrees round the axis
 half_width = 46
-fade = 0.14                    # seconds of travel over which a ball shrinks away
-hide_below = 0.22              # balls smaller than this share of their full size are hidden
+fade = 0.3                     # seconds of travel over which a ball shrinks away
+smallest = 0.00675             # balls narrower than this are hidden: about 3 pixels at 4K
 
 [camera]
 distance = 20.4

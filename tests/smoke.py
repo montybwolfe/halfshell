@@ -61,7 +61,7 @@ for file in sorted((ROOT / "atoms").glob("*.toml")):
     size = np.stack([shown_size(turn(pos, turns, i / n), radius, turns, atom) for i in range(121)])
     pops = (size[1:] > 0) != (size[:-1] > 0)
     widest = (np.maximum(size[1:], size[:-1]) * 2 * radius * pixels)[pops].max()
-    check("balls popping at the cut", widest < 24, f"up to {widest:.0f} pixels wide at 4K when they appear or vanish")
+    check("balls popping at the cut", widest < 8, f"up to {widest:.0f} pixels wide at 4K when they appear or vanish")
 
     # one tiny frame, against a saved one
     preset = dict(presets["preview"], size=[320, 180])

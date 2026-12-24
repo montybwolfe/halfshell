@@ -259,8 +259,10 @@ def render_settings(scene, preset, seed, device):
     image.file_format, image.color_mode, image.color_depth, image.exr_codec = "OPEN_EXR", "RGB", "16", "ZIP"
 
 
-def build(atom, preset, balls, t, device):
+def build(atom, preset, balls, t):
+    """Set up everything for time t, and return what it will render on."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    device, device_name = pick_device()         # after the line above, which resets the choice to the processor
     bpy.ops.wm.set_working_color_space(working_space="Linear Rec.2020", convert_colors=False)
     tilt = add("tilt", None)
     tilt.rotation_euler = (0, math.radians(atom["camera"]["tilt"]), 0)
@@ -281,21 +283,18 @@ def build(atom, preset, balls, t, device):
     world(atom["ambient"])
     camera(atom["camera"])
     render_settings(bpy.context.scene, preset, atom["seed"], device)
+    return device_name
 
 
 def main(job_file):
     with open(job_file, encoding="utf-8") as f:
         job = json.load(f)
     balls = dict(np.load(job["balls"]))
-    device = None
-    for t, path in job["frames"]:
+    for i, (t, path) in enumerate(job["frames"]):
         start = time.time()
-        if device is None:
-            device, name = pick_device()
-            print("halfshell: rendering on", name, flush=True)
-        else:
-            pick_device()           # loading factory settings forgets it
-        build(job["atom"], job["preset"], balls, t, device)
+        device = build(job["atom"], job["preset"], balls, t)
+        if i == 0:
+            print("halfshell: rendering on", device, flush=True)
         # write under another name, so a frame that was cut short can't pass for a finished one
         part = Path(path).with_name("part_" + Path(path).name)
         bpy.context.scene.render.filepath = str(part)
