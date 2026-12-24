@@ -1,0 +1,33 @@
+{
+ "source": "L. Visscher and K. G. Dyall, Dirac-Fock atomic electronic structure calculations using different nuclear charge distributions, At. Data Nucl. Data Tables 67, 207 (1997), doi:10.1006/adnd.1997.0751. Gaussian nucleus. Averaged over j.",
+ "mean_radius": {
+  "1s": 0.020736,
+  "2s": 0.08746,
+  "2p": 0.077736,
+  "3s": 0.228703,
+  "3p": 0.227654,
+  "3d": 0.207707,
+  "4s": 0.519355,
+  "4p": 0.549689,
+  "4d": 0.599024,
+  "4f": 0.8135,
+  "5s": 1.302769,
+  "5p": 1.538452,
+  "6s": 4.376316
+ },
+ "energy": {
+  "1s": -2056.1822,
+  "2s": -348.44994,
+  "2p": -309.79155,
+  "3s": -79.783736,
+  "3p": -67.609387,
+  "3d": -51.489999,
+  "4s": -16.702365,
+  "4p": -12.577292,
+  "4d": -6.751141,
+  "4f": -0.486842,
+  "5s": -2.260105,
+  "5p": -1.193699,
+  "6s": -0.189893
+ }
+}

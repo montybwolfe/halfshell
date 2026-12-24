@@ -1,0 +1,38 @@
+# size: the finished picture. supersample = 2 renders at double size and shrinks it after the tone curve.
+# threshold: noise level at which a pixel stops early. subsurface: whether light passes into the balls.
+
+[preview]
+size = [1280, 720]
+fps = 30
+supersample = 1
+samples = 24
+bounces = 2
+subsurface = false
+threshold = 0.02
+
+[low]
+size = [1920, 1080]
+fps = 30
+supersample = 2
+samples = 48
+bounces = 4
+subsurface = false
+threshold = 0.02
+
+[medium]
+size = [2560, 1440]
+fps = 60
+supersample = 2
+samples = 64
+bounces = 8
+subsurface = true
+threshold = 0.02
+
+[high]
+size = [3840, 2160]
+fps = 60
+supersample = 2
+samples = 80
+bounces = 16
+subsurface = true
+threshold = 0.02
