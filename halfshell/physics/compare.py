@@ -1,7 +1,8 @@
 """Compare the orbitals with published numerical Dirac-Fock values.
 
 data/ATOM/published.json holds the published mean radii (bohr) and orbital energies (hartree). Each is the average of
-the j = l - 1/2 and j = l + 1/2 values, weighted by how many electrons each holds.
+the j = l - 1/2 and j = l + 1/2 values, weighted by how many electrons each holds. If the published atom has another
+configuration, the file says so, and the orbitals are worked out again with that one.
 """
 import json
 
@@ -9,20 +10,20 @@ import numpy as np
 from pyscf.data import nist
 from pyscf.x2c import sfx2c1e, x2c
 
-from halfshell.physics.orbitals import solve
-from halfshell.settings import ang, data, shells
+from halfshell.physics.orbitals import mean_radius, solve
+from halfshell.settings import ang, data, parse, shells
 
 
-def with_small_component(atom):
+def with_small_component(atom, configuration):
     """Mean radii with the small component put back, worked out in the uncontracted basis. X2C leaves it out."""
-    r, _, _, extra = solve(atom, uncontract=True)
+    r, _, _, extra = solve(atom, configuration, uncontract=True)
     mol, ao = extra["mol"], extra["ao"]
     c = nist.LIGHT_SPEED
     x = sfx2c1e.SpinFreeX2CHelper(mol).get_xmat(mol)
     s, t = mol.intor("int1e_ovlp"), mol.intor("int1e_kin")
     renorm = x2c._get_r(s, s + x.T @ t @ x * (.5 / c ** 2))
     radii = {}
-    for name in shells(atom):
+    for name in parse(configuration):
         l = ang(name)
         on_axis = max(extra["index"][l], key=lambda i: abs(ao[:, i]).max())
         vector = np.zeros(mol.nao)
@@ -40,8 +41,16 @@ def main(atom):
         published = json.load(f)
     with open(data(atom, "orbitals.json")) as f:
         ours = json.load(f)
-    restored = with_small_component(atom)
-    lines = ["| Subshell | Mean radius, bohr | Published | Difference | With small component | Difference | Energy, hartree | Published |",
+    configuration = published.get("configuration", atom["physics"]["configuration"])
+    lines = []
+    if parse(configuration) != shells(atom):
+        r, orbitals, _, _ = solve(atom, configuration)
+        ours["subshells"] = {s: dict(energy=orbitals[s]["e"], mean_radius=mean_radius(r, orbitals[s]["R"])) for s in parse(configuration)}
+        ours["electrons"] = sum(o["occ"] * np.trapezoid((r * o["R"]) ** 2, r) for o in orbitals.values())
+        lines = [f"The published values are for {configuration}, so this table is too. The picture uses "
+                 f"{atom['physics']['configuration']}.", ""]
+    restored = with_small_component(atom, configuration)
+    lines += ["| Subshell | Mean radius, bohr | Published | Difference | With small component | Difference | Energy, hartree | Published |",
              "|---|---|---|---|---|---|---|---|"]
     for name, o in ours["subshells"].items():
         ref = published["mean_radius"][name]

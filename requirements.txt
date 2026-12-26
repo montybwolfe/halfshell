@@ -2,6 +2,7 @@ numpy==2.5.5
 scipy==1.18.1
 pillow==13.0.0
 OpenEXR==3.5.5
+imageio-ffmpeg==0.8.2        # a copy of ffmpeg, for when there isn't one
 # only for working out the orbitals again
 pyscf==2.15.0
 basis_set_exchange==0.12

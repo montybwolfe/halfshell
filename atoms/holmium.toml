@@ -9,23 +9,31 @@ seed = 67                      # change this, run "place", and you have your own
 [physics]
 basis = "x2c-TZVPall"          # any all-electron set on the Basis Set Exchange that has this element
 configuration = "1s2 2s2 2p6 3s2 3p6 3d10 4s2 4p6 4d10 4f11 5s2 5p6 6s2"
-open_shell_m = [-3, -2, -1, 0, 1, 2, 3, 3, 2, 1, 0]     # m of each 4f electron: seven spin up, then four spin down
+open_shell_m = { 4f = [-3, -2, -1, 0, 1, 2, 3, 3, 2, 1, 0] }     # m of each electron in an open shell: seven spin up, then four spin down
 
 [motion]
 seconds = 20                   # length of the loop
-max_turns = 3                  # the most whole turns a ball makes in one loop
+degrees = 90                   # how far the middle of the pink layer turns in one loop
+contrast = 0.3                 # 1 keeps the calculated range of speeds, and 0 makes them all the same
+# How many times each part repeats round the axis. It turns by one repeat in a loop, so 3 is a third of a turn.
+# The pink streams pick whichever of theirs is nearest. pole is the outer layer close to the axis.
+repeats = { featured = [3, 5], outer = 15, pole = 5, core = 8 }
 
 [placement]
 featured = "4f"                # the pink subshell
 stretch = 0.7                  # drawn radius = scale * (radius in bohr) ^ stretch
 scale = 1.18
-size_spread = 0.24             # log-normal spread of ball sizes
+size_spread = 0.14             # log-normal spread of ball sizes
 clear = 0.1                    # nothing closer to the nucleus than this
-zone = 0.22                    # size of a zone of balls that turn together
-strays = [[-0.351562, -1.116527, -1.748558], [-0.439552, -0.663808, -1.934614]]   # balls left out, by position
+shell = [0.47, 1.15]           # where the pink layer begins and ends
+gap = 0.035                    # space left between layers
+uneven = [0.03, 0.12, 0.15]    # how uneven the layers' edges are, over what distance, and how uneven the speeds are
+nested = 0.15                  # how uneven the edge between two pink streams is
+fill = 0.5                     # holes in the pink layer get extra balls, down to this share of the usual size
 
 # balls: how many to try (packing removes some). radius: ball radius. edge: where the subshell is trimmed.
 # taper: half-width of that trim. inner: trim on the inside.
+# layer: "outer" for the shells outside the pink one. The rest are the core.
 [placement.subshells]
 1s = { balls = 24, radius = 0.02, edge = 9 }
 2s = { balls = 90, radius = 0.029, edge = 9 }
@@ -36,15 +44,16 @@ strays = [[-0.351562, -1.116527, -1.748558], [-0.439552, -0.663808, -1.934614]] 
 4s = { balls = 40, radius = 0.038, edge = 9 }
 4p = { balls = 120, radius = 0.038, edge = 9 }
 4d = { balls = 200, radius = 0.038, edge = 9 }
-4f = { balls = 14500, radius = 0.0375, edge = 1.3, taper = 0.36, inner = 0.36 }
-5s = { balls = 2600, radius = 0.042, edge = 1.78, taper = 0.16 }
-5p = { balls = 8600, radius = 0.042, edge = 1.78, taper = 0.16 }
-6s = { balls = 1500, radius = 0.035, edge = 2.1, taper = 0.12 }
+4f = { balls = 18850, radius = 0.0375, edge = 1.3, taper = 0.36, inner = 0.36 }
+5s = { balls = 3120, radius = 0.042, edge = 1.78, taper = 0.16, layer = "outer" }
+5p = { balls = 10320, radius = 0.042, edge = 1.78, taper = 0.16, layer = "outer" }
+6s = { balls = 1500, radius = 0.035, edge = 2.1, taper = 0.12, layer = "outer" }
 
 [cut]
-centre = -63                   # degrees round the axis
-half_width = 46
-fade = 0.3                     # seconds of travel over which a ball shrinks away
+centre = -66                   # degrees round the axis
+half_width = 42
+outer = { centre = -74.5, half_width = 56.5 }    # a wider cut in the outer layer
+fade = 0.9                     # how far a ball travels while it shrinks away, as a share of its radius
 smallest = 0.00675             # balls narrower than this are hidden: about 3 pixels at 4K
 
 [camera]
@@ -57,134 +66,130 @@ tilt = -13                     # degrees the atom's axis leans
 
 # Ball colours are Display P3.
 [featured]
-dark = [0.11, 0.0004, 0.036]
-mid = [0.8, 0.0095, 0.29]
-pale = [0.88, 0.045, 0.37]
+dark = [0.06, 0.0003, 0.02]
+mid = [0.9, 0.007, 0.33]
+pale = [0.95, 0.035, 0.41]
 stops = [0.1, 0.42, 0.95]
-peak = { radius = 0.88, inner = 0.5, outer = 0.36, floor = 0.42 }    # brightest at this radius, darker either side
-variation = 0.14
+shade = { radius = 0.88, width = 0.7, low = 0.12, high = 0.965, power = 0.8 }    # brightest at this radius, where the current is strongest
+variation = 0.2
 
 [featured.finish]
 pearl = 0.38                   # share of balls with a pearl finish
-glass = 0.03                   # share made of tinted glass; the rest are lacquered
-roughness = [0.42, 0.24]       # lacquer, pearl
-coat_roughness = [0.025, 0.045]
-metallic = 0.1                 # pearl only
+glass = 0.0                    # share made of tinted glass; the rest are lacquered
+roughness = [0.42, 0.36]        # lacquer, pearl
+roughness_spread = 0.05        # how much that differs from ball to ball
+coat_roughness = [0.015, 0.02]
+metallic = [0.7, 0.8]
+coat = 1.0                     # clear coat
 specular = 0.3
 transmission = 0.6             # glass only
-subsurface = 0.2
+glass_ior = 1.42
+glass_light = 0.0              # light from inside the glass, so that clear balls stay bright
+subsurface = 0.0
 subsurface_radius = [1.0, 0.12, 0.8]
 subsurface_scale = 0.011
 
 [others]
-# drawn radius, colour
+# drawn radius, colour. One colour throughout: polished holmium metal, worked out from measurements of single crystals
+# by Weaver and Lynch, Phys. Rev. Lett. 34, 1324 (1975). It reflects about half of the light, evenly across the visible range
 ramp = [
-  [0.1, [0.004, 0.05, 0.42]],
-  [0.3, [0.0025, 0.02, 0.22]],
-  [0.75, [0.0022, 0.016, 0.19]],
-  [1.25, [0.0025, 0.021, 0.24]],
-  [1.65, [0.004, 0.04, 0.37]],
-  [2.1, [0.014, 0.12, 0.7]],
+  [0.1, [0.505, 0.5, 0.502]],
+  [2.1, [0.505, 0.5, 0.502]],
 ]
-cyan = 0.3                     # how far the outermost balls can lean towards cyan
+variation = 0.0                # how much the brightness differs from ball to ball
+cyan = 0.0                     # how far the outermost balls can lean towards cyan
+cyan_from = 1.15               # and the drawn radius where that starts
+round = { edge = 1.0, radius = 1.95 }    # they get darker towards the outline: brightness there, and how far out it is
 
 [others.finish]
 pearl = 0.42
 glass = 0.0
-roughness = [0.42, 0.24]
-coat_roughness = [0.045, 0.07]
-metallic = 0.32
+roughness = [0.31, 0.33]
+roughness_spread = 0.04        # how much that differs from ball to ball
+coat_roughness = [0.02, 0.03]
+metallic = [1.0, 1.0]
+coat = 0.0                     # clear coat
 specular = 0.3
 transmission = 0.6
-subsurface = 0.25
+glass_ior = 1.42
+glass_light = 0.0              # light from inside the glass, so that clear balls stay bright
+subsurface = 0.0
 subsurface_radius = [0.1, 0.35, 1.0]
 subsurface_scale = 0.012375
 
 # Lights point at the nucleus. Their colours, and the nucleus's, are Rec.709.
+# The metal only shows what it mirrors, so it has its own three, all white: they set its mood, and its colour stays as measured.
+[[lights]]
+name = "metal key"             # the main one: big and soft, from the upper left
+watts = 3800
+size = [10, 10]
+position = [-8.0, -4.0, 7.5]
+colour = [1.0, 1.0, 1.0]
+soft = true                    # fades out at its edges, so its reflection has no hard outline
+others_only = true             # lights every ball except the pink ones
+
+[[lights]]
+name = "metal rim"             # a faint edge at the upper right
+watts = 100
+size = [8, 8]
+position = [7.7, 2.7, 4.2]
+colour = [1.0, 1.0, 1.0]
+soft = true
+others_only = true
+
+[[lights]]
+name = "metal fill"            # keeps the shadow side from going black
+watts = 55
+size = [9, 9]
+position = [6.0, -7.0, -2.0]
+colour = [1.0, 1.0, 1.0]
+soft = true
+others_only = true
+
+# The rest light the pink balls and nothing else
 [[lights]]
 name = "key"
-watts = 3600
+watts = 1200
 size = [4.0, 3.2]
 position = [-5.4, -4.0, 7.2]
 colour = [1.0, 0.95, 0.92]
 shape = "ELLIPSE"
+featured_only = true
 
 [[lights]]
 name = "rim"
-watts = 5600
+watts = 4500
 size = [1.8, 7]
 position = [5.4, 7, 2.6]
 colour = [0.92, 0.96, 1.0]
-
-[[lights]]
-name = "fill"
-watts = 35
-size = [8, 8]
-position = [4, -7, -5]
-colour = [1.0, 0.2, 0.45]
-reflected = false              # not seen in reflections
-
-[[lights]]
-name = "kick"
-watts = 500
-size = [1.0, 6]
-position = [-6, 6, 1]
-colour = [0.55, 0.78, 1.0]
-
-# Panels fade out at their edges, so their reflections have no hard outline.
-[[lights]]
-name = "panel overhead"
-watts = 200
-size = [7, 7]
-position = [1, 1, 8.5]
-colour = [0.85, 0.92, 1.0]
-soft = true
+reflected = false              # not seen in reflections: it made thin white edges on the balls, which flashed as they moved
+featured_only = true
 
 [[lights]]
 name = "panel pink"
-watts = 760
-size = [1.3, 4.2]
-position = [3.3, -1.8, 7.2]
+watts = 1100
+size = [7, 7]
+position = [6.0, -3.5, 5.5]
 colour = [1.0, 0.93, 0.95]
 soft = true
-featured_only = true           # lights the pink balls and nothing else
+featured_only = true
 
-[[lights]]
-name = "panel below"
-watts = 120
-size = [6, 3]
-position = [0, -3, -8]
-colour = [0.6, 0.78, 1.0]
-soft = true
-reflected = false
-
-[[lights]]
-name = "panel right"
-watts = 170
-size = [1.8, 4.2]
-position = [4.6, -3.4, 5.4]
-colour = [0.7, 0.85, 1.0]
-soft = true
-
-[[lights]]
-name = "panel lower right"
-watts = 650
-size = [2.5, 6]
-position = [4.5, 4.5, -6]
-colour = [0.55, 0.75, 1.0]
-soft = true
+[glints]                       # the brightest that one ray of light can make a pixel. Higher sparkles more, and flashes
+direct = 3
+indirect = 2                   # after bouncing off a ball
 
 [ambient]
 strength = 0.004
-colour = [0.75, 0.85, 1.0]
+colour = [1.0, 1.0, 1.0]
 
 [nucleus]
-watts = 4.6                    # the light it casts
-light_radius = 0.07
+watts = 1.2                    # the light it casts
+light_radius = 0.1
+reflected = true               # the metal can mirror it, which is the only way it lights metal
 light_colour = [1.0, 0.88, 0.84]
 radius = 0.6                   # the glow the camera sees
 colour = [1.0, 0.965, 0.94]
-strength = 5
-falloff = 850
-solid = 3                      # makes the middle opaque
-halo = { strength = 0.1, falloff = 70, colour = [0.35, 0.55, 1.0] }
+strength = 2.5
+falloff = 1300
+solid = 1                      # higher makes the middle a flat disc
+halo = { strength = 0.03, falloff = 70, colour = [0.35, 0.55, 1.0] }

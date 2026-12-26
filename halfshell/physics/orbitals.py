@@ -1,12 +1,11 @@
-"""All-electron, scalar-relativistic Hartree-Fock for one atom, with a spherically averaged open shell.
+"""All-electron, scalar-relativistic Hartree-Fock for one atom, with spherically averaged open shells.
 
-The Hamiltonian is spin-free one-electron X2C with a Gaussian nucleus. An open shell of N electrons is a true average
-of configuration: its coupling to itself is scaled by (N-1)/N x (4l+2)/(4l+1).
-
-It handles one open shell, and that shell has to be the only one of its l. Holmium's 4f fits. Uranium, with 4f, 5f and
-6d all in play, will need more.
+The Hamiltonian is spin-free one-electron X2C with a Gaussian nucleus. Any number of shells can be open, and the result is
+a true average of configuration: the energy averaged over every way of arranging the electrons in them. That scales an open
+shell's coupling to itself by (N-1)/N x (4l+2)/(4l+1) for N electrons, and leaves its coupling to every other shell alone.
 """
 import json
+import sys
 
 import basis_set_exchange as bse
 import numpy as np
@@ -15,36 +14,41 @@ from pyscf.lib import diis
 from pyscf.x2c import sfx2c1e
 from scipy.linalg import eigh
 
-from halfshell.settings import LETTERS, ang, data, shells
+from halfshell.settings import LETTERS, ang, data, parse, shells
 
 
-def occupations(atom):
-    """Electrons in each shell of each l, lowest first, then the open shell's l and its self-coupling."""
-    occ = {}
-    for name, n in shells(atom).items():
+def solve(atom, configuration=None, uncontract=False):
+    """Returns the radial grid, the orbitals, the total energy, and what the comparison needs to go further.
+
+    configuration stands in for the atom's own.
+    """
+    occ = {}                    # electrons in each shell of each l, lowest first
+    for name, n in parse(configuration or atom["physics"]["configuration"]).items():
         occ.setdefault(ang(name), []).append(n)
     occ = dict(sorted(occ.items()))
-    if sum(map(sum, occ.values())) != atom["number"]:
-        raise ValueError("the configuration doesn't add up to a neutral atom")
-    open_l = [l for l, ns in occ.items() if any(n != 4 * l + 2 for n in ns)]
-    if len(open_l) != 1 or len(occ[open_l[0]]) != 1:
-        raise NotImplementedError("only one open shell, alone in its l, is supported")
-    l = open_l[0]
-    n = occ[l][0]
-    return occ, l, (n - 1) / n * (4 * l + 2) / (4 * l + 1)
+    # Densities and Fock matrices come in lists: all the closed shells together, then each open shell
+    opened = [(l, k) for l, ns in occ.items() for k, n in enumerate(ns) if n < 4 * l + 2]
+    part = {l: np.array([1 + opened.index((l, k)) if (l, k) in opened else 0 for k in range(len(ns))]) for l, ns in occ.items()}
+    coupling = np.ones((1 + len(opened), 1 + len(opened)))
+    for a, (l, k) in enumerate(opened, 1):
+        n = occ[l][k]
+        coupling[a, a] = (n - 1) / n * (4 * l + 2) / (4 * l + 1)
 
-
-def solve(atom, uncontract=False):
-    """Returns the radial grid, the orbitals, the total energy, and what the comparison needs to go further."""
-    occ, open_l, coupling = occupations(atom)
-    basis = gto.basis.parse(bse.get_basis(atom["physics"]["basis"], elements=[atom["number"]], fmt="nwchem", header=False))
+    if gto.charge(atom["symbol"]) != atom["number"]:
+        sys.exit(f"{atom['symbol']} is element {gto.charge(atom['symbol'])}, not {atom['number']}")
+    try:
+        basis = bse.get_basis(atom["physics"]["basis"], elements=[atom["number"]], fmt="nwchem", header=False)
+    except KeyError:
+        sys.exit(f"The Basis Set Exchange has no basis called {atom['physics']['basis']} for {atom['symbol']}")
+    basis = [b for b in gto.basis.parse(basis) if b[0] in occ]        # functions with any other l do nothing in an atom
     if uncontract:
         basis = gto.uncontract(basis)
     mol = gto.M(atom=f"{atom['symbol']} 0 0 0", basis={atom["symbol"]: basis}, spin=atom["number"] % 2, verbose=0,
                 nucmod="G", max_memory=6000)
     overlap = mol.intor("int1e_ovlp")
     hcore = sfx2c1e.SpinFreeX2CHelper(mol).get_hcore(mol)
-    eri = mol.intor("int2e", aosym="s8")
+    # keep the repulsion integrals if they fit in 4 GB, or work them out again at every step
+    eri = mol.intor("int2e", aosym="s8") if mol.nao ** 4 < 4e9 else None
 
     # indices of the basis functions with each l and m
     ls = [mol.bas_angular(i) for i in range(mol.nbas)]
@@ -55,41 +59,57 @@ def solve(atom, uncontract=False):
     def average(matrix, l):
         return sum(matrix[np.ix_(i, i)] for i in index[l]) / (2 * l + 1)
 
-    def diagonalise(fock_closed, fock_open):
-        pairs = {l: eigh(average(fock_open if l == open_l else fock_closed, l), average(overlap, l)) for l in occ}
-        return {l: p[0] for l, p in pairs.items()}, {l: p[1] for l, p in pairs.items()}
+    def join(focks, l, c):
+        """One matrix, between the orbitals c, for shells of the same l that feel different fields.
+
+        They have to stay orthogonal, so they can't each have their own. Between two orbitals this holds the change in
+        energy from mixing them, which is zero when the energy is lowest. Empty orbitals feel the last shell's field.
+        """
+        empty = c.shape[1] - len(occ[l])
+        filled = np.r_[np.array(occ[l]) / (4 * l + 2), np.zeros(empty)][:, None]
+        feels = np.r_[part[l], np.repeat(part[l][-1], empty)]
+        between = np.array([c.T @ average(f, l) @ c for f in focks])[feels, np.arange(len(feels))]
+        gap = filled - filled.T
+        same = abs(gap) < 1e-9
+        return np.where(same, (between + between.T) / 2, (filled * between - filled.T * between.T) / np.where(same, 1, gap))
+
+    def diagonalise(focks, old=None):
+        energies, coeff = {}, {}
+        for l in occ:
+            if old and len(set(part[l])) > 1:
+                energies[l], mix = eigh(join(focks, l, old[l]))
+                coeff[l] = old[l] @ mix
+            else:
+                energies[l], coeff[l] = eigh(average(focks[part[l][-1]], l), average(overlap, l))
+        return energies, coeff
 
     def densities(coeff):
-        closed, opened = np.zeros_like(overlap), np.zeros_like(overlap)
+        out = np.zeros((1 + len(opened), *overlap.shape))
         for l, ns in occ.items():
-            c = coeff[l][:, :len(ns)]
-            block = (c * np.array(ns) / (2 * l + 1)) @ c.T
-            for i in index[l]:
-                (opened if l == open_l else closed)[np.ix_(i, i)] += block
-        return closed, opened
+            for a in set(part[l]):
+                k = np.where(part[l] == a)[0]
+                block = (coeff[l][:, k] * np.array(ns)[k] / (2 * l + 1)) @ coeff[l][:, k].T
+                for i in index[l]:
+                    out[a][np.ix_(i, i)] += block
+        return out
 
     def repulsion(density):
-        j, k = scf.hf.dot_eri_dm(eri, density, hermi=1)
+        j, k = scf.hf.get_jk(mol, density, hermi=1) if eri is None else scf.hf.dot_eri_dm(eri, density, hermi=1)
         return j - .5 * k
 
-    energies, coeff = diagonalise(hcore, hcore)
-    closed, opened = densities(coeff)
+    energies, coeff = diagonalise([hcore] * (1 + len(opened)))
+    density = densities(coeff)
     mixer = diis.DIIS()
     mixer.space = 10
     last = 0
     for step in range(200):
-        v_closed, v_open = repulsion(closed), repulsion(opened)
-        f_closed = hcore + v_closed + v_open
-        f_open = hcore + v_closed + coupling * v_open
-        total = (np.sum(hcore * (closed + opened)) + .5 * np.sum(v_closed * closed) + np.sum(v_closed * opened)
-                 + .5 * coupling * np.sum(v_open * opened))
-        error = np.concatenate([(f @ d @ overlap - overlap @ d @ f).ravel() for f, d in ((f_closed, closed), (f_open, opened))])
-        energies, coeff = diagonalise(*mixer.update(np.array([f_closed, f_open]), xerr=error))
+        v = np.tensordot(coupling, repulsion(density), 1)
+        focks = hcore + v
+        total = np.sum((hcore + .5 * v) * density)
+        error = sum(f @ d @ overlap - overlap @ d @ f for f, d in zip(focks, density))
+        energies, coeff = diagonalise(mixer.update(focks, xerr=error), coeff)
         new = densities(coeff)
-        if step < 4:
-            closed, opened = .5 * closed + .5 * new[0], .5 * opened + .5 * new[1]
-        else:
-            closed, opened = new
+        density = .5 * density + .5 * new if step < 4 else new
         if abs(total - last) < 1e-9 and abs(error).max() < 1e-5:
             break
         last = total
@@ -119,6 +139,7 @@ def main(atom):
     r, orbitals, total, _ = solve(atom)
     electrons = float(sum(o["occ"] * np.trapezoid((r * o["R"]) ** 2, r) for o in orbitals.values()))
     print(f"total energy {total:.6f} hartree, density integrates to {electrons:.5f} electrons")
+    data(atom, "").mkdir(parents=True, exist_ok=True)
     summary = {s: dict(electrons=orbitals[s]["occ"], energy=orbitals[s]["e"], mean_radius=mean_radius(r, orbitals[s]["R"]))
                for s in shells(atom)}
     for s, o in summary.items():

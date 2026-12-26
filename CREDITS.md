@@ -4,7 +4,9 @@ halfshell was inspired by the minutephysics video [A Better Way To Picture Atoms
 
 `data/holmium/published.json` holds 26 numbers worked out from tables 3 and 4 of L. Visscher and K. G. Dyall, *At. Data Nucl. Data Tables* **67**, 207 (1997), [doi:10.1006/adnd.1997.0751](https://doi.org/10.1006/adnd.1997.0751). They're there so that anyone can check the orbitals. The tables belong to their authors.
 
-The scripts use these programs, which you install separately:
+Holmium's silver comes from measurements by J. H. Weaver and D. W. Lynch, *Phys. Rev. Lett.* **34**, 1324 (1975), [doi:10.1103/PhysRevLett.34.1324](https://doi.org/10.1103/PhysRevLett.34.1324).
+
+The pipeline uses these programs. None of them are included here, and the setup script downloads them:
 
 | Program | Licence |
 |---|---|

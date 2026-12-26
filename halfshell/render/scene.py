@@ -1,10 +1,13 @@
 """Builds the scene and renders it. Runs inside Blender, started by render.py with a job file.
 
-The scene is built afresh for every frame, so a frame comes out the same whether it's rendered alone or in a run.
+The scene stays in memory from frame to frame, and only the balls change. Everything that changes is set again for every
+frame, from the time alone, so a frame comes out the same whether it's rendered alone or in a run.
 """
 import json
 import math
+import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -59,14 +62,21 @@ def finish(tree, colour, f):
     def by_finish(lacquer_value, pearl_value):
         return node(tree, "ShaderNodeMapRange", {0: pearl, 1: 0., 2: 1., 3: lacquer_value, 4: pearl_value}).outputs[0]
 
+    # A slightly different polish on each ball, which it keeps as it moves
+    own = math_node(tree, "FRACT", math_node(tree, "MULTIPLY", s, 23.7), 0.)
+    polish = math_node(tree, "MULTIPLY", math_node(tree, "SUBTRACT", own, .5), 2 * f["roughness_spread"])
     solid = node(tree, "ShaderNodeBsdfPrincipled", {
-        "Base Color": colour, "Roughness": by_finish(*f["roughness"]), "Metallic": by_finish(0., f["metallic"]),
+        "Base Color": colour, "Roughness": math_node(tree, "ADD", by_finish(*f["roughness"]), polish), "Metallic": by_finish(*f["metallic"]),
         "IOR": 1.5, "Specular IOR Level": f["specular"],
         "Subsurface Weight": f["subsurface"], "Subsurface Radius": f["subsurface_radius"], "Subsurface Scale": f["subsurface_scale"],
-        "Coat Weight": 1., "Coat Roughness": by_finish(*f["coat_roughness"]), "Coat IOR": 1.55})
+        "Coat Weight": f["coat"], "Coat Roughness": by_finish(*f["coat_roughness"]), "Coat IOR": 1.55})
     solid.subsurface_method = "RANDOM_WALK"
+    # Light from inside the glass, strongest where you look straight into a ball and gone at its edge
+    facing = node(tree, "ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]
+    inside = math_node(tree, "MULTIPLY", math_node(tree, "SUBTRACT", 1., facing), f["glass_light"])
     clear = node(tree, "ShaderNodeBsdfPrincipled", {
-        "Base Color": colour, "Roughness": .03, "Transmission Weight": f["transmission"], "IOR": 1.42})
+        "Base Color": colour, "Roughness": .03, "Transmission Weight": f["transmission"], "IOR": f["glass_ior"],
+        "Emission Color": colour, "Emission Strength": inside})
     mixed = node(tree, "ShaderNodeMixShader", {0: glass, 1: solid.outputs[0], 2: clear.outputs[0]})
     node(tree, "ShaderNodeOutputMaterial", {0: mixed.outputs[0]})
 
@@ -98,13 +108,13 @@ def ball_object(name, pos, attributes, material, parent):
 
 
 def featured_balls(atom, balls, parent):
-    """Coloured by distance from the nucleus: brightest at the density's peak, darker at the inner edge and the skin."""
+    """Coloured by the net current: brightest where it's strongest, and deep and dark where there's little."""
     look = atom["featured"]
     h = np.linalg.norm(balls["pos"], axis=1)
     tint = balls["tint"].astype("f4")
-    peak = look["peak"]
-    width = np.where(h < peak["radius"], peak["inner"], peak["outer"])
-    c = peak["floor"] + (1 - peak["floor"]) * np.exp(-((h - peak["radius"]) / width) ** 2)
+    shade = look["shade"]
+    near = np.exp(-((h - shade["radius"]) / shade["width"]) ** 2)
+    c = shade["low"] + (shade["high"] - shade["low"]) * balls["current"] ** shade["power"] * near
     c = np.clip(c + look["variation"] * (tint - .5) * 2, 0, 1)
 
     material = bpy.data.materials.new("featured")
@@ -128,8 +138,8 @@ def other_balls(atom, balls, parent):
     ramp = np.array([np.maximum(from_p3(c), 1e-5) for _, c in look["ramp"]])
     colour = np.ones((len(tint), 4), "f4")
     for i in range(3):
-        colour[:, i] = np.exp(np.interp(h, radii, np.log(ramp[:, i]))) * (.60 + .80 * tint)
-    colour[:, 1] *= 1 + look["cyan"] * ((tint * 3.7) % 1) * np.clip((h - 1.15) / .5, 0, 1)
+        colour[:, i] = np.exp(np.interp(h, radii, np.log(ramp[:, i]))) * (1 + look["variation"] * (2 * tint - 1))
+    colour[:, 1] *= 1 + look["cyan"] * ((tint * 3.7) % 1) * np.clip((h - look["cyan_from"]) / .5, 0, 1)
 
     material = bpy.data.materials.new("others")
     tree = empty_tree(material)
@@ -137,7 +147,16 @@ def other_balls(atom, balls, parent):
     return ball_object("others", balls["pos"], dict(radius=balls["radius"], col=colour, s=(tint * 7.3) % 1), material, parent)
 
 
-def area_light(settings, featured):
+def roundness(pos, look, camera):
+    """Darker towards the atom's outline as the camera sees it, the way a ball in soft light looks. 1 in the middle."""
+    tilt, up = math.radians(camera["tilt"]), math.radians(camera["elevation"])
+    x = pos[:, 0] * math.cos(tilt) + pos[:, 2] * math.sin(tilt)
+    z = pos[:, 2] * math.cos(tilt) - pos[:, 0] * math.sin(tilt)
+    across = np.hypot(x, z * math.cos(up) + pos[:, 1] * math.sin(up)) / look["radius"]
+    return look["edge"] + (1 - look["edge"]) * np.sqrt(np.clip(1 - across ** 2, 0, 1))
+
+
+def area_light(settings, featured, others):
     lamp = bpy.data.lights.new(settings["name"], "AREA")
     lamp.shape = settings.get("shape", "RECTANGLE")
     lamp.size, lamp.size_y = settings["size"]
@@ -148,9 +167,10 @@ def area_light(settings, featured):
     ob.rotation_euler = (-Vector(settings["position"])).to_track_quat("-Z", "Y").to_euler()
     ob.visible_camera = False
     ob.visible_glossy = settings.get("reflected", True)
-    if settings.get("featured_only"):
+    ob.visible_diffuse = not settings.get("only_reflected", False)
+    if settings.get("featured_only") or settings.get("others_only"):
         only = bpy.data.collections.new(settings["name"])
-        only.objects.link(featured)
+        only.objects.link(featured if settings.get("featured_only") else others)
         ob.light_linking.receiver_collection = only
     if settings.get("soft"):        # fade to nothing at the edges
         tree = empty_tree(lamp)
@@ -168,7 +188,8 @@ def nucleus(settings):
     lamp.shadow_soft_size = settings["light_radius"]
     lamp.color = from_rec709(settings["light_colour"])[:3]
     ob = add("nucleus", lamp)
-    ob.visible_camera = ob.visible_glossy = False
+    ob.visible_camera = False
+    ob.visible_glossy = settings["reflected"]
 
     bpy.ops.mesh.primitive_uv_sphere_add(segments=256, ring_count=128, radius=settings["radius"])
     ob = bpy.context.object
@@ -232,16 +253,16 @@ def pick_device():
     return "CPU", "processor"
 
 
-def render_settings(scene, preset, seed, device):
+def render_settings(scene, preset, atom, device):
     r, c = scene.render, scene.cycles
     r.engine = "CYCLES"
     c.device = device
     r.resolution_x, r.resolution_y = (n * preset["supersample"] for n in preset["size"])
     r.resolution_percentage = 100
     r.use_motion_blur = False
-    r.film_transparent = False
+    r.film_transparent = True           # the colours are the same as over black, and the alpha says where the atom is
     r.use_compositing = r.use_sequencer = False
-    c.seed = seed
+    c.seed = atom["seed"]
     c.samples = preset["samples"]
     c.use_adaptive_sampling = True
     c.adaptive_threshold = preset["threshold"]
@@ -250,57 +271,79 @@ def render_settings(scene, preset, seed, device):
     c.denoising_use_gpu = device == "GPU"
     c.max_bounces = preset["bounces"]
     c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 6, 6, 12, 8
-    c.sample_clamp_direct, c.sample_clamp_indirect = 8, 12
+    c.sample_clamp_direct, c.sample_clamp_indirect = atom["glints"]["direct"], atom["glints"]["indirect"]
     c.pixel_filter_type = "BLACKMAN_HARRIS"
     c.filter_width = 1.5
     c.use_auto_tile = False
     scene.view_settings.view_transform = "Standard"
     image = r.image_settings
-    image.file_format, image.color_mode, image.color_depth, image.exr_codec = "OPEN_EXR", "RGB", "16", "ZIP"
+    image.file_format, image.color_mode, image.color_depth, image.exr_codec = "OPEN_EXR", "RGBA", "16", "ZIP"
 
 
-def build(atom, preset, balls, t):
-    """Set up everything for time t, and return what it will render on."""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    device, device_name = pick_device()         # after the line above, which resets the choice to the processor
-    bpy.ops.wm.set_working_color_space(working_space="Linear Rec.2020", convert_colors=False)
-    tilt = add("tilt", None)
-    tilt.rotation_euler = (0, math.radians(atom["camera"]["tilt"]), 0)
-    if not preset["subsurface"]:
-        atom["featured"]["finish"]["subsurface"] = atom["others"]["finish"]["subsurface"] = 0.
+class Scene:
+    """Everything that gets rendered. The balls are put in their places by show()."""
 
-    pos = turn(balls["pos"].astype(float), balls["turns"].astype(float), t).astype("f4")
-    size = shown_size(pos.astype(float), balls["radius"], balls["turns"], atom)
-    now = dict(balls, pos=pos, radius=balls["radius"] * size)
-    pink = balls["subshell"] == atom["placement"]["featured"]
-    shown = [{k: v[which & (size > 0)] for k, v in now.items()} for which in (pink, ~pink)]
+    def __init__(self, atom, preset, balls):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        device, self.device = pick_device()     # after the line above, which resets the choice to the processor
+        bpy.ops.wm.set_working_color_space(working_space="Linear Rec.2020", convert_colors=False)
+        tilt = add("tilt", None)
+        tilt.rotation_euler = (0, math.radians(atom["camera"]["tilt"]), 0)
+        if not preset["subsurface"]:
+            atom["featured"]["finish"]["subsurface"] = atom["others"]["finish"]["subsurface"] = 0.
 
-    featured = featured_balls(atom, shown[0], tilt)
-    for light in atom["lights"]:
-        area_light(light, featured)
-    other_balls(atom, shown[1], tilt)
-    nucleus(atom["nucleus"])
-    world(atom["ambient"])
-    camera(atom["camera"])
-    render_settings(bpy.context.scene, preset, atom["seed"], device)
-    return device_name
+        self.atom, self.balls = atom, balls
+        self.pink = balls["layer"] == 1
+        self.featured = featured_balls(atom, {k: v[self.pink] for k, v in balls.items()}, tilt)
+        self.others = other_balls(atom, {k: v[~self.pink] for k, v in balls.items()}, tilt)
+        self.plain = np.empty((len(self.others.data.vertices), 4), "f4")        # the colours before they're darkened
+        self.others.data.attributes["col"].data.foreach_get("color", self.plain.ravel())
+        for light in atom["lights"]:
+            area_light(light, self.featured, self.others)
+        nucleus(atom["nucleus"])
+        world(atom["ambient"])
+        camera(atom["camera"])
+        render_settings(bpy.context.scene, preset, atom, device)
+        bpy.context.scene.render.use_persistent_data = True
+
+    def show(self, t):
+        """Move every ball to where it is at time t. Hidden ones stay, but far too small to see."""
+        balls = self.balls
+        pos = turn(balls["pos"].astype(float), balls["turns"].astype(float), t)
+        radius = np.maximum(balls["radius"] * shown_size(pos, balls["radius"], balls["layer"], self.atom), 1e-7)
+        for ob, k in ((self.featured, self.pink), (self.others, ~self.pink)):
+            ob.data.vertices.foreach_set("co", pos[k].astype("f4").ravel())
+            ob.data.attributes["radius"].data.foreach_set("value", radius[k].astype("f4"))
+        colour = self.plain.copy()
+        colour[:, :3] *= roundness(pos[~self.pink], self.atom["others"]["round"], self.atom["camera"])[:, None]
+        self.others.data.attributes["col"].data.foreach_set("color", colour.ravel())
+        for ob in (self.featured, self.others):
+            ob.data.update()
+
+
+def stop_with_parent():
+    """End Blender when render.py goes away, even if it was killed: its end of our input closes."""
+    sys.stdin.read()
+    os._exit(1)
 
 
 def main(job_file):
+    threading.Thread(target=stop_with_parent, daemon=True).start()
     with open(job_file, encoding="utf-8") as f:
         job = json.load(f)
     balls = dict(np.load(job["balls"]))
-    for i, (t, path) in enumerate(job["frames"]):
-        start = time.time()
-        device = build(job["atom"], job["preset"], balls, t)
-        if i == 0:
-            print("halfshell: rendering on", device, flush=True)
+    start = time.time()
+    scene = Scene(job["atom"], job["preset"], balls)
+    print("halfshell: rendering on", scene.device, flush=True)
+    for t, path in job["frames"]:
+        scene.show(t)
         # write under another name, so a frame that was cut short can't pass for a finished one
         part = Path(path).with_name("part_" + Path(path).name)
         bpy.context.scene.render.filepath = str(part)
         bpy.ops.render.render(write_still=True)
         part.replace(path)
         print("halfshell: done", path, round(time.time() - start, 2), flush=True)
+        start = time.time()
 
 
 main(sys.argv[-1])
