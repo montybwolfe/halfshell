@@ -4,7 +4,7 @@
 name = "holmium"
 symbol = "Ho"
 number = 67
-seed = 67                      # change this, run "place", and you have your own holmium
+seed = 67                      # holmium's atomic number. Change this, run "place", and you have your own holmium
 
 [physics]
 basis = "x2c-TZVPall"          # any all-electron set on the Basis Set Exchange that has this element
@@ -13,25 +13,25 @@ open_shell_m = { 4f = [-3, -2, -1, 0, 1, 2, 3, 3, 2, 1, 0] }     # m of each ele
 
 [motion]
 seconds = 20                   # length of the loop
-degrees = 90                   # how far the middle of the pink layer turns in one loop
-contrast = 0.3                 # 1 keeps the calculated range of speeds, and 0 makes them all the same
+degrees = 90                   # how far the middle of the pink layer turns in one loop. Slow, so that it's calm to have behind your windows
+contrast = 0.3                 # 1 keeps the calculated range of speeds, and 0 makes them all the same. Lower is calmer
 # How many times each part repeats round the axis. It turns by one repeat in a loop, so 3 is a third of a turn.
 # The pink streams pick whichever of theirs is nearest. pole is the outer layer close to the axis.
 repeats = { featured = [3, 5], outer = 15, pole = 5, core = 8 }
 
 [placement]
 featured = "4f"                # the pink subshell
-stretch = 0.7                  # drawn radius = scale * (radius in bohr) ^ stretch
+stretch = 0.7                  # drawn radius = scale * (radius in bohr) ^ stretch. At 1, the core is too small to make out
 scale = 1.18
 size_spread = 0.14             # log-normal spread of ball sizes
 clear = 0.1                    # nothing closer to the nucleus than this
 shell = [0.47, 1.15]           # where the pink layer begins and ends
-gap = 0.035                    # space left between layers
-uneven = [0.03, 0.12, 0.15]    # how uneven the layers' edges are, over what distance, and how uneven the speeds are
+gap = 0.035                    # space left between layers, to keep them apart
+uneven = [0.03, 0.12, 0.15]    # how uneven the layers' edges are, over what distance, and how uneven the speeds are. Even edges make balls line up in rows
 nested = 0.15                  # how uneven the edge between two pink streams is
 fill = 0.5                     # holes in the pink layer get extra balls, down to this share of the usual size
 
-# balls: how many to try (packing removes some). radius: ball radius. edge: where the subshell is trimmed.
+# balls: how many to try (packing removes some). radius: ball radius, big enough for the material to show. edge: where the subshell is trimmed.
 # taper: half-width of that trim. inner: trim on the inside.
 # layer: "outer" for the shells outside the pink one. The rest are the core.
 [placement.subshells]
@@ -50,10 +50,10 @@ fill = 0.5                     # holes in the pink layer get extra balls, down t
 6s = { balls = 1500, radius = 0.035, edge = 2.1, taper = 0.12, layer = "outer" }
 
 [cut]
-centre = -66                   # degrees round the axis
+centre = -66                   # degrees round the axis. Turned to the left, so that the nucleus and the core aren't hidden
 half_width = 42
-outer = { centre = -74.5, half_width = 56.5 }    # a wider cut in the outer layer
-fade = 0.9                     # how far a ball travels while it shrinks away, as a share of its radius
+outer = { centre = -74.5, half_width = 56.5 }    # a wider cut in the outer layer, so that the outside of the pink shows too
+fade = 0.9                     # how far a ball travels while it shrinks away, as a share of its radius. Shorter, and balls seem to pop in and out
 smallest = 0.00675             # balls narrower than this are hidden: about 3 pixels at 4K
 
 [camera]
@@ -64,7 +64,7 @@ fstop = 0.8
 focus = -0.4                   # relative to the nucleus: negative is nearer the camera
 tilt = -13                     # degrees the atom's axis leans
 
-# Ball colours are Display P3.
+# Ball colours are Display P3. The pink was chosen by eye.
 [featured]
 dark = [0.06, 0.0003, 0.02]
 mid = [0.9, 0.007, 0.33]
@@ -104,7 +104,7 @@ round = { edge = 1.0, radius = 1.95 }    # they get darker towards the outline: 
 [others.finish]
 pearl = 0.42
 glass = 0.0
-roughness = [0.31, 0.33]
+roughness = [0.31, 0.33]       # rougher looks like grey plastic, and smoother like glass
 roughness_spread = 0.04        # how much that differs from ball to ball
 coat_roughness = [0.02, 0.03]
 metallic = [1.0, 1.0]
