@@ -24,7 +24,7 @@
   <a href="#user-content-why-holmium"><b>Holmium</b></a>
 </p>
 
-The wallpaper is a 20-second loop at 4K and 60 frames per second. The atom is calculated in Python and ray traced in Blender – nothing is drawn by hand or made with an image generator. It was inspired by a minutephysics video, [A Better Way To Picture Atoms](https://www.youtube.com/watch?v=W2Xb2GFK2yc).
+The wallpaper is a 20-second loop at 4K and 60 frames per second. The atom is calculated in Python and ray traced in Blender – nothing is drawn by hand or made with an image generator. It was inspired by a minutephysics video, [A Better Way To Picture Atoms](https://www.youtube.com/watch?v=W2Xb2GFK2yc). [PHYSICS.md](PHYSICS.md) explains how the atoms are calculated, and [DIFFERENCES.md](DIFFERENCES.md) lists everything that was changed to make a better picture.
 
 ## Download
 
@@ -32,17 +32,19 @@ The wallpaper is a 20-second loop at 4K and 60 frames per second. The atom is ca
 |---|---|---|---|---|---|
 | <a href="#user-content-why-holmium"><picture><source media="(prefers-color-scheme: dark)" srcset="images/holmium-badge-dark.svg"><img align="absmiddle" alt="Ho, in silver and pink" src="images/holmium-badge-light.svg"></picture></a>&nbsp; Holmium | [MP4](https://github.com/montybwolfe/halfshell/releases/download/v1.0.0/holmium_high.mp4), 283&nbsp;MB | [MOV](https://github.com/montybwolfe/halfshell/releases/download/v1.0.0/holmium_high_SDR.mov), 310&nbsp;MB | [MOV](https://github.com/montybwolfe/halfshell/releases/download/v1.0.0/holmium_high_HDR.mov), 258&nbsp;MB | [PNG](https://github.com/montybwolfe/halfshell/releases/download/v1.0.0/holmium_high.png), 3.8&nbsp;MB | [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3863390214) |
 
-To use a video as your wallpaper, open it in [Lively Wallpaper](https://github.com/rocksdanister/lively) on Windows, or in [Phosphene](https://github.com/kageroumado/phosphene) on a Mac with macOS 26 or later. Both are free. The MP4 also works on basically everything else. The Steam version is for Wallpaper Engine, a paid app. The HDR video has brighter highlights if your screen supports it.
+The MP4 will also work on essentially everything else. The HDR video is only for Macs, and it has brighter highlights if your screen supports it.
+
+To use a video as your wallpaper, open it in [Lively Wallpaper](https://github.com/rocksdanister/lively) on Windows, or in [Phosphene](https://github.com/kageroumado/phosphene) on a Mac with macOS 26 or later. Both are free. The Steam version is for Wallpaper Engine, a paid app.
 
 Each video is the 20-second loop repeated for 24 hours, because some wallpaper apps pause briefly whenever a video restarts.
 
 ## What you're looking at
 
-This is a single atom with a wedge cut out to show the inside, and the light at the centre marks the nucleus.
+This is a single atom with a wedge cut out to show the inside, with the light at the centre marking the nucleus.
 
 An electron in an atom has no definite position, so the balls show the probability of finding one at each point. They're densely packed where it's high and sparse where it's low.
 
-The motion follows the probability current, which describes how that probability flows around the nucleus. In a full subshell, the electrons' probability currents cancel out. Holmium's 4f subshell, in pink, is only partly full, so it has a net probability current and rotates. The silver shells are full, and their slow drift was added for looks.
+The motion follows the probability current, which describes how that probability flows around the nucleus. In a full subshell, the electrons' probability currents cancel out. Holmium's 4f subshell, in pink, is only partly full, so it has a net probability current and rotates. The silver shells are full, so their slow drift was added for looks.
 
 ## Atoms
 
@@ -51,9 +53,9 @@ The motion follows the probability current, which describes how that probability
 
 #### Why holmium?
 
-The pink is holmium's 4f subshell, which holds eleven electrons. These electrons are the main reason holmium can be [magnetised more strongly](https://arxiv.org/abs/1906.07642) than any other element near absolute zero. 4f fills after the silver shells around it, yet it lies inside them.
+The pink is holmium's 4f subshell, which holds eleven electrons. These electrons are the main reason holmium can be [magnetised more strongly](https://arxiv.org/abs/1906.07642) than any other element near absolute zero. 4f is particular because it fills after the silver shells around it (5s, 5p, and so on), despite sitting closer to the nucleus.
 
-Electrons in atoms behave as standing waves, and each of these waves is called an orbital. An orbital's angular momentum depends on its number of angular nodes, *ℓ*, which is 0 for s, 1 for p, 2 for d, and 3 for f. That angular momentum, *L*, creates a centrifugal barrier, an effective potential energy that keeps the electron away from the nucleus:
+Electrons in atoms behave as standing waves, and each of these waves is called an orbital. An orbital's angular momentum depends on its number of angular nodes, *ℓ*, which is 0 for s, 1 for p, 2 for d, and 3 for f. That angular momentum, *L*, creates a centrifugal barrier – an effective potential energy that keeps the electron away from the nucleus:
 
 <p align="center">
   <picture>
@@ -64,7 +66,7 @@ Electrons in atoms behave as standing waves, and each of these waves is called a
 
 Here *r* is the distance from the nucleus, *m*<sub>e</sub> is the electron's mass, and *ħ* is the reduced Planck constant.
 
-In the elements up to barium, the barrier keeps the empty 4f orbital far outside the rest of the atom. Just past barium, the nuclear charge is high enough to overcome it, and 4f contracts abruptly into the interior. This is called orbital collapse.
+In the elements up to barium, the barrier keeps the empty 4f orbital far outside the rest of the atom. Just past barium, the nuclear charge is high enough to overcome it, and 4f contracts, abruptly, into the interior. This is called *orbital collapse*.
 
 The graph shows the probability of finding each of holmium's outer electrons at a given distance from the nucleus. 4f peaks well inside 5s, 5p, and 6s. (One bohr is about 0.053 nanometres.)
 
@@ -75,15 +77,13 @@ The graph shows the probability of finding each of holmium's outer electrons at 
   </picture>
 </p>
 
-At that depth, 4f is shielded from neighbouring atoms. Its electrons keep their orbital angular momentum in the solid metal, which adds to the magnetism from their spin, whereas iron's 3d electrons lose most of theirs.
+In solid holmium metal, 4f is too deep for the bonding between atoms to disrupt it much. One of its eleven electrons takes part, but the other ten keep their orbital angular momentum, which adds to the magnetism from their spin. Iron's 3d electrons are far more exposed to the neighbouring atoms, and they lose most of theirs.
 
 #### Differences from a real holmium atom
 
-- A single atom isn't silver or shiny. The silver is the [measured colour](https://doi.org/10.1103/PhysRevLett.34.1324) of polished holmium metal, and the pink was chosen by eye.
-- Distances are stretched to make the inner shells visible, and only about 4% of the outermost subshell, 6s, is shown.
+- A single atom isn't silver or shiny. The silver is the [measured colour](https://doi.org/10.1103/PhysRevLett.34.1324) of polished holmium metal, though. The pink was chosen for [fun](https://wiki.factorio.com/Electromagnetic_science_pack).
+- Distances are stretched to make the inner shells visible, and only about 4% of the outermost subshell, 6s, is shown, although the rest is spread very thinly.
 - The nucleus is far too big.
-
-[PHYSICS.md](PHYSICS.md#holmium) explains how the atom is calculated and lists every change.
 
 </details>
 
@@ -93,7 +93,7 @@ By default the code makes the wallpaper you can already [download](#download), s
 
 ### With an AI assistant
 
-Any assistant that can run commands on your computer can do all of this for you, including Claude (the **Code** tab of the [desktop app](https://claude.com/download), set to **Local**, on a paid plan), ChatGPT (**Codex** in the [desktop app](https://chatgpt.com/download)), and Gemini (Google's [Antigravity](https://antigravity.google/download/)). Start in a new folder and paste this in:
+Claude Code or Codex can do all of this for you. Start in a new folder and paste this in:
 
 ```
 Download https://github.com/montybwolfe/halfshell as a zip, unzip it here,
