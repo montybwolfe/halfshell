@@ -1,8 +1,9 @@
 # Differences from real atoms
 
-Everything in the [wallpapers](README.md) that was changed to make a better picture. How they're calculated is in [PHYSICS.md](PHYSICS.md).
+Everything in the [wallpapers](README.md) that was changed to make a better picture.
 
-## Holmium
+<details open>
+<summary><h3>Holmium</h3></summary>
 
 - A single atom isn't silver or shiny. The silver is the [measured colour](https://doi.org/10.1103/PhysRevLett.34.1324) of polished holmium metal, with a softer shine and without the yellowish tarnish it develops in air. The pink was chosen for [fun](https://wiki.factorio.com/Electromagnetic_science_pack), and the lighting by eye.
 - Real shells overlap. Here there's a thin gap on either side of the pink, and the 21 or so electrons from other shells that share 4f's space also aren't drawn there.
@@ -11,4 +12,6 @@ Everything in the [wallpapers](README.md) that was changed to make a better pict
 - The flow is much more uniform than in a real atom, to keep the motion calm, and it leaves out the contribution from spin.
 - The silver shells are full, so they shouldn't turn at all. Their slow drift was added because they looked static beside the pink.
 - The nucleus is far too big.
+
+</details>
 

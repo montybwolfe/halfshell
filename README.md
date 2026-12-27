@@ -24,7 +24,7 @@
   <a href="#user-content-why-holmium"><b>Holmium</b></a>
 </p>
 
-The wallpaper is a 20-second loop at 4K and 60 frames per second. The atom is calculated in Python and ray traced in Blender – nothing is drawn by hand or made with an image generator. It was inspired by a minutephysics video, [A Better Way To Picture Atoms](https://www.youtube.com/watch?v=W2Xb2GFK2yc). [PHYSICS.md](PHYSICS.md) explains how the atoms are calculated, and [DIFFERENCES.md](DIFFERENCES.md) lists everything that was changed to make a better picture.
+The wallpaper is a 20-second loop at 4K and 60 frames per second. The atom is calculated in Python and ray traced in Blender – nothing is drawn by hand or made with an image generator. It was inspired by a minutephysics video, [A Better Way To Picture Atoms](https://www.youtube.com/watch?v=W2Xb2GFK2yc). [DIFFERENCES.md](DIFFERENCES.md) lists everything that was changed to make a better picture.
 
 ## Download
 
@@ -46,6 +46,41 @@ An electron in an atom has no definite position, so the balls show the probabili
 
 The motion follows the probability current, which describes how that probability flows around the nucleus. In a full subshell, the electrons' probability currents cancel out. Holmium's 4f subshell, in pink, is only partly full, so it has a net probability current and rotates. The silver shells are full, so their slow drift was added for looks.
 
+## How the atoms are calculated
+
+Electrons in atoms behave as standing waves, and each of these waves is called an orbital. It's the product of a radial function, *R*, and a spherical harmonic, *Y*:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/orbital-dark.svg">
+    <img align="top" alt="\psi_{n \ell m} = R_{n \ell}(r) Y_\ell^m(\theta,\phi)" src="images/orbital-light.svg">
+  </picture>
+</p>
+
+Here *r* is the distance from the nucleus, *θ* is the polar angle, *φ* is the angle around the axis, and *n*, *ℓ*, and *m* are the orbital's quantum numbers. For a heavy atom, *R* comes from a relativistic Hartree-Fock calculation in [PySCF](https://doi.org/10.1063/5.0006074), because the innermost electrons move at about half the speed of light.
+
+The balls in each subshell are sampled from the total probability density of its *N* electrons:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/density-dark.svg">
+    <img align="top" alt="\rho(r,\theta) = \sum_{i=1}^{N} |\psi_i(r,\theta,\phi)|^2" src="images/density-light.svg">
+  </picture>
+</p>
+
+In each orbital, the probability flows around the axis with a velocity of:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/velocity-dark.svg">
+    <img align="top" alt="v_\phi = \frac{m\hbar}{m_e r \sin\theta}" src="images/velocity-light.svg">
+  </picture>
+</p>
+
+Here *m*<sub>e</sub> is the electron's mass, and *ħ* is the reduced Planck constant. Opposite values of *m* cancel out. In holmium's 4f, that leaves four of the eleven electrons, with *m*&nbsp;=&nbsp;3, 2, 1, and 0, to give the pink its rotation.
+
+The mean radius of every subshell except 1s is within 0.4% of [published values](https://doi.org/10.1006/adnd.1997.0751). 1s is 3.6% too small in holmium, because the method leaves out a small part of the relativistic wavefunction. All the numbers are in [holmium's comparison](data/holmium/comparison.md).
+
 ## Atoms
 
 <details open>
@@ -53,9 +88,9 @@ The motion follows the probability current, which describes how that probability
 
 #### Why holmium?
 
-The pink is holmium's 4f subshell, which holds eleven electrons. These electrons are the main reason holmium can be [magnetised more strongly](https://arxiv.org/abs/1906.07642) than any other element near absolute zero. 4f is particular because it fills after the silver shells around it (5s, 5p, and so on), despite sitting closer to the nucleus.
+The pink is holmium's 4f subshell, which holds eleven electrons. These electrons are the main reason holmium can be [magnetised more strongly](https://arxiv.org/abs/1906.07642) than any other element near absolute zero. 4f is peculiar because it fills after the silver shells around it (5s, 5p, and so on), despite sitting closer to the nucleus.
 
-Electrons in atoms behave as standing waves, and each of these waves is called an orbital. An orbital's angular momentum depends on its number of angular nodes, *ℓ*, which is 0 for s, 1 for p, 2 for d, and 3 for f. That angular momentum, *L*, creates a centrifugal barrier – an effective potential energy that keeps the electron away from the nucleus:
+An orbital's angular momentum depends on its number of angular nodes, *ℓ*, which is 0 for s, 1 for p, 2 for d, and 3 for f. That angular momentum, *L*, creates a centrifugal barrier – an effective potential energy that keeps the electron away from the nucleus:
 
 <p align="center">
   <picture>
@@ -63,8 +98,6 @@ Electrons in atoms behave as standing waves, and each of these waves is called a
     <img align="top" alt="E = \frac{L^2}{2 m_e r^2} = \frac{\ell(\ell+1) \hbar^2}{2 m_e r^2}" src="images/energy-light.svg">
   </picture>
 </p>
-
-Here *r* is the distance from the nucleus, *m*<sub>e</sub> is the electron's mass, and *ħ* is the reduced Planck constant.
 
 In the elements up to barium, the barrier keeps the empty 4f orbital far outside the rest of the atom. Just past barium, the nuclear charge is high enough to overcome it, and 4f contracts, abruptly, into the interior. This is called *orbital collapse*.
 
@@ -81,7 +114,7 @@ In solid holmium metal, 4f is too deep for the bonding between atoms to disrupt 
 
 #### Differences from a real holmium atom
 
-- A single atom isn't silver or shiny. The silver is the [measured colour](https://doi.org/10.1103/PhysRevLett.34.1324) of polished holmium metal, though. The pink was chosen for [fun](https://wiki.factorio.com/Electromagnetic_science_pack).
+- A single atom isn't silver or shiny. The silver is the [measured colour](https://doi.org/10.1103/PhysRevLett.34.1324) of polished holmium metal though. The pink was chosen for [fun](https://wiki.factorio.com/Electromagnetic_science_pack).
 - Distances are stretched to make the inner shells visible, and only about 4% of the outermost subshell, 6s, is shown, although the rest is spread very thinly.
 - The nucleus is far too big.
 
